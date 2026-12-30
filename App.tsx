@@ -6,10 +6,16 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Button } from './src/components/Button';
 import { TabBar, type Tab } from './src/components/TabBar';
+import { Text } from './src/components/Text';
 import { isChallenge, type LessonRef } from './src/course';
+import { myTurn, useFriends, type Answers } from './src/friends';
 import type { RoundResult } from './src/game';
-import { completeLesson, completeTraining, openChest, type LessonStats, type Reward } from './src/progress';
+import { completeLesson, completeTraining, currentStreak, openChest, totalXp, type LessonStats, type Reward } from './src/progress';
+import { DuelResultScreen } from './src/screens/DuelResultScreen';
+import { DuelScreen } from './src/screens/DuelScreen';
+import { FriendsScreen } from './src/screens/FriendsScreen';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LessonScreen } from './src/screens/LessonScreen';
@@ -25,7 +31,9 @@ type Screen =
   | { name: 'lesson'; lesson: LessonRef; attempt: number }
   | { name: 'reward'; lesson: LessonRef; stats: LessonStats; reward: Reward }
   | { name: 'game'; round: number }
-  | { name: 'result'; result: RoundResult; isNewRecord: boolean; xp: number };
+  | { name: 'result'; result: RoundResult; isNewRecord: boolean; xp: number }
+  | { name: 'duel'; duel: string }
+  | { name: 'duelResult'; duel: string; xp: number };
 
 export default function App() {
   const t = useTheme();
@@ -37,7 +45,15 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'tabs' });
   const best = bests[bestKey(prefs.mode, prefs.level)] ?? 0;
 
-  const goToTabs = () => setScreen({ name: 'tabs' });
+  const friends = useFriends(
+    progress ? totalXp(progress) : 0,
+    progress ? currentStreak(progress.days) : 0,
+    screen.name === 'duelResult' || (screen.name === 'tabs' && tab === 'friends'),
+  );
+  const duelId = screen.name === 'duel' || screen.name === 'duelResult' ? screen.duel : null;
+  const duel = friends.home?.duels.find((d) => d.id === duelId);
+
+  const goToTabs = useCallback(() => setScreen({ name: 'tabs' }), []);
   // O número muda sempre, para cada tentativa começar do zero.
   const startLesson = (lesson: LessonRef) => setScreen({ name: 'lesson', lesson, attempt: Date.now() });
   const startGame = () => setScreen({ name: 'game', round: Date.now() });
@@ -67,6 +83,16 @@ export default function App() {
     [submit, save, progress, prefs.mode, prefs.level],
   );
 
+  const finishDuel = async (id: string, answers: Answers, ms: number, correct: number) => {
+    await friends.finish(id, answers, ms);
+    if (!progress) return;
+    // Uma disputa conta como um treino: 1 XP por conta certa e mais um dia de ofensiva.
+    const { progress: next, xp } = completeTraining(progress, { correct, missed: answers.length - correct });
+    save(next);
+    setScreen({ name: 'duelResult', duel: id, xp });
+  };
+  const waiting = friends.home ? friends.home.requests.length + friends.home.duels.filter(myTurn).length : 0;
+
   const ready = progress && (fontsReady || fontError);
 
   return (
@@ -82,9 +108,16 @@ export default function App() {
                   {tab === 'training' && (
                     <HomeScreen mode={prefs.mode} level={prefs.level} best={best} onChange={update} onPlay={startGame} />
                   )}
+                  {tab === 'friends' && (
+                    <FriendsScreen
+                      friends={friends}
+                      onPlay={(id) => setScreen({ name: 'duel', duel: id })}
+                      onSee={(id) => setScreen({ name: 'duelResult', duel: id, xp: 0 })}
+                    />
+                  )}
                   {tab === 'profile' && <ProfileScreen progress={progress} />}
                 </View>
-                <TabBar tab={tab} onChange={setTab} />
+                <TabBar tab={tab} onChange={setTab} waiting={waiting} />
               </>
             )}
             {screen.name === 'lesson' && (
@@ -107,6 +140,22 @@ export default function App() {
             {screen.name === 'game' && (
               <GameScreen key={screen.round} mode={prefs.mode} level={prefs.level} onFinish={finishGame} onQuit={goToTabs} />
             )}
+            {screen.name === 'duel' && duel && (
+              <DuelScreen
+                key={duel.id}
+                duel={duel}
+                onStart={() => friends.start(duel.id)}
+                onFinish={(answers, ms, correct) => finishDuel(duel.id, answers, ms, correct)}
+                onQuit={goToTabs}
+              />
+            )}
+            {screen.name === 'duelResult' && duel && friends.home && (
+              <DuelResultScreen duel={duel} myName={friends.home.me.name} xp={screen.xp} onContinue={goToTabs} />
+            )}
+            {duelId && !duel && (
+              // O amigo foi removido, ou apagou a conta, a meio da disputa.
+              <DuelGone onContinue={goToTabs} />
+            )}
             {screen.name === 'result' && (
               <ResultScreen
                 result={screen.result}
@@ -126,9 +175,21 @@ export default function App() {
   );
 }
 
+function DuelGone({ onContinue }: { onContinue: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={styles.gone}>
+      <Text style={[styles.goneText, { color: t.ink }]}>Esta disputa já não existe.</Text>
+      <Button title="Voltar" onPress={onContinue} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1 },
   // Em ecrãs largos (web, tablet) a app fica com a largura de um telemóvel.
   column: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
   fill: { flex: 1 },
+  gone: { flex: 1, justifyContent: 'center', padding: 20, gap: 20 },
+  goneText: { fontSize: 22, fontWeight: '900', textAlign: 'center' },
 });

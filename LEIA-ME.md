@@ -13,7 +13,8 @@ App para treinar cálculo mental, com um caminho de lições curtas e um treino 
 - **Ofensiva:** dias seguidos a praticar. Uma lição ou um treino com pelo menos uma conta certa chega para o dia contar.
 - **Treino:** 60 segundos, com o modo Aleatório como principal. Também dá para escolher uma operação e a dificuldade. Vale 1 XP por conta certa, até 20.
 - **Mascote:** a Faísca, desenhada em código em `src/components/Mascot.tsx`.
-- Tudo fica guardado no telemóvel. Não há contas de utilizador nem servidor.
+- **Amigos e disputas:** cada pessoa escolhe uma alcunha e recebe um código para enviar aos amigos. Numa disputa os dois fazem as mesmas 10 contas, com uma tentativa em cada, e ganha quem acertar mais. Se empatarem, ganha o mais rápido. Cada um joga quando pode, até 3 dias, e o resultado do outro só aparece depois de jogares.
+- As lições, o XP e os recordes ficam no telemóvel. Só os amigos e as disputas passam pelo servidor. **Para os ligar, segue `servidor/LEIA-ME.md`.** Até lá, o separador Amigos deixa jogar contra a Faísca.
 
 A app é a mesma para **Android e iPhone**: o código é um só e serve para os dois.
 
@@ -51,7 +52,7 @@ No fim aparece um link. Abre-o no telemóvel Android para descarregares e instal
    A build é feita na nuvem da Expo e dá um ficheiro `.aab`. Quando perguntar pela chave de assinatura (keystore), deixa a Expo criá-la.
 4. Descarrega o `.aab` e carrega-o na Play Console, em **Testes fechados**.
    Mais tarde podes enviar com `npx eas-cli@latest submit -p android`, mas isso pede uma chave de serviço da Google: https://docs.expo.dev/submit/android/
-5. Preenche a página da app: descrição, capturas de ecrã, classificação etária, público-alvo e segurança dos dados (a app não recolhe dados).
+5. Preenche a página da app: descrição, capturas de ecrã, classificação etária, público-alvo, política de privacidade e segurança dos dados. Com os amigos ligados, declara a alcunha, o código, o XP e os resultados das disputas (ver `servidor/LEIA-ME.md`).
 6. **Teste obrigatório:** nas contas pessoais criadas depois de 13 de novembro de 2023, a Google exige pelo menos **12 pessoas** inscritas no teste fechado durante **14 dias seguidos**. Junta já amigos e família com Android.
    Regras: https://support.google.com/googleplay/android-developer/answer/14151465
 7. Passados os 14 dias, carrega em "Pedir acesso à produção" no painel. A resposta costuma demorar até 7 dias.
@@ -68,7 +69,7 @@ No fim aparece um link. Abre-o no telemóvel Android para descarregares e instal
    ```
    npx eas-cli@latest submit -p ios
    ```
-4. No **App Store Connect** (https://appstoreconnect.apple.com) preenche a página da app: descrição, capturas de ecrã, classificação etária, política de privacidade (a app não recolhe dados) e envia para revisão.
+4. No **App Store Connect** (https://appstoreconnect.apple.com) preenche a página da app: descrição, capturas de ecrã, classificação etária, política de privacidade (com os amigos ligados, a app guarda a alcunha, o código, o XP e as disputas) e envia para revisão.
 
 ## Antes de publicar
 No `app.json`, o identificador da app é `com.tiago.calculorapido`, igual para Android (`package`) e iPhone (`bundleIdentifier`). Se o quiseres mudar, muda antes da primeira publicação, porque depois já não dá.
@@ -78,6 +79,8 @@ No `app.json`, o identificador da app é `com.tiago.calculorapido`, igual para A
 - `src/course.ts`: unidades, lições e tipos de exercício (aqui ajustas os números de cada lição).
 - `src/progress.ts`: regras de XP, estrelas, níveis e ofensiva.
 - `src/game.ts`: contas e níveis do treino rápido.
+- `src/friends.ts`: amigos e disputas. `src/servidor.ts`: endereço do servidor. `src/demo.ts`: disputas contra a Faísca, sem servidor.
+- `servidor/`: o que se instala no servidor e o guia.
 - `src/screens/`: os ecrãs. `src/components/`: botões, teclado, ícones e mascote.
 - `src/storage.ts`: o que fica guardado no telemóvel.
 - `scripts/build-web.mjs`: junta a versão web num só ficheiro.
